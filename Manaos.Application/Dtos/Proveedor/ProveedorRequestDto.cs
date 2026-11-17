@@ -5,19 +5,21 @@ namespace Manaos.Application.Dtos.Proveedor
 {
     public class ProveedorRequestDto
     {
-        [StringLength(100)]
+        [Required(ErrorMessage = "El nombre es obligatorio")]
+        [StringLength(100, MinimumLength = 1, ErrorMessage = "El nombre debe tener entre 1 y 100 caracteres")]
         [DefaultValue("Manaos Fábrica Central")]
         public string Nombre { get; set; }
-        [StringLength(13)]
+        [StringLength(13, MinimumLength = 13, ErrorMessage = "El CUIT debe tener 13 caracteres (ej. 30-99887766-5)")]
         [DefaultValue("30-99887766-5")]
         public string? Cuit { get; set; }
-        [StringLength(30)]
+        [StringLength(30, ErrorMessage = "El teléfono no puede superar los 30 caracteres")]
         [DefaultValue("011-4555-7800")]
         public string? Telefono { get; set; }
-        [DataType(DataType.EmailAddress)]
+        [EmailAddress(ErrorMessage = "El email no es válido")]
+        [StringLength(100, ErrorMessage = "El email no puede superar los 100 caracteres")]
         [DefaultValue("ventas@manaos.com.ar")]
         public string? Email { get; set; }
-        [StringLength(200)]
+        [StringLength(200, ErrorMessage = "La dirección no puede superar los 200 caracteres")]
         [DefaultValue("Ruta 3 Km 45, Cañuelas")]
         public string? Direccion { get; set; }
     }

@@ -4,9 +4,10 @@ namespace Manaos.Application.Dtos.Login
 {
     public class LoginUserRequestDto
     {
-        [Required]
+        [Required(ErrorMessage = "El email es obligatorio")]
+        [EmailAddress(ErrorMessage = "El email no es válido")]
         public string Email { get; set; }
-        [Required]
+        [Required(ErrorMessage = "La contraseña es obligatoria")]
         public string Password { get; set; }
     }
 }
