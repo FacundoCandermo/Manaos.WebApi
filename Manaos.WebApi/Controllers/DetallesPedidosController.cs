@@ -68,6 +68,7 @@ namespace Manaos.WebApi.Controllers
             {
                 var detallePedido = _mapper.Map<DetallePedido>(detallePedidoRequestDto);
                 _detallePedido.Save(detallePedido);
+                RecalcularTotal(detallePedido.IdPedido);
                 return Ok(detallePedido.Id);
             }
             catch (ArgumentException ex)
@@ -95,8 +96,13 @@ namespace Manaos.WebApi.Controllers
             { return BadRequest(error); }
             try
             {
+                int idPedidoAnterior = detallePedidoBack.IdPedido;
                 _mapper.Map(detallePedidoRequestDto, detallePedidoBack);
                 _detallePedido.Save(detallePedidoBack);
+                RecalcularTotal(detallePedidoBack.IdPedido);
+                // Si el renglon cambio de pedido, tambien se recalcula el anterior
+                if (idPedidoAnterior != detallePedidoBack.IdPedido)
+                { RecalcularTotal(idPedidoAnterior); }
                 return Ok();
             }
             catch (ArgumentException ex)
@@ -119,7 +125,9 @@ namespace Manaos.WebApi.Controllers
             { return NotFound(); }
             try
             {
+                int idPedido = detallePedidoBack.IdPedido;
                 _detallePedido.Delete(detallePedidoBack.Id);
+                RecalcularTotal(idPedido);
                 return Ok();
             }
             catch (DbUpdateException)
@@ -135,6 +143,16 @@ namespace Manaos.WebApi.Controllers
             if (_producto.GetById(dto.IdProducto) is null)
             { return "El producto indicado no existe."; }
             return null;
+        }
+
+        // El total del pedido es la suma de los subtotales de sus renglones
+        private void RecalcularTotal(int idPedido)
+        {
+            Pedido pedido = _pedido.GetById(idPedido);
+            if (pedido is null)
+            { return; }
+            pedido.SetTotal(_detallePedido.GetAll().Where(d => d.IdPedido == idPedido).Sum(d => d.Subtotal));
+            _pedido.Save(pedido);
         }
     }
 }

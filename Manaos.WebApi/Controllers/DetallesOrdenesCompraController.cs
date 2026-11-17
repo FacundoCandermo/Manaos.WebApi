@@ -68,6 +68,7 @@ namespace Manaos.WebApi.Controllers
             {
                 var detalleOrdenCompra = _mapper.Map<DetalleOrdenCompra>(detalleOrdenCompraRequestDto);
                 _detalleOrdenCompra.Save(detalleOrdenCompra);
+                RecalcularTotal(detalleOrdenCompra.IdOrdenCompra);
                 return Ok(detalleOrdenCompra.Id);
             }
             catch (ArgumentException ex)
@@ -95,8 +96,13 @@ namespace Manaos.WebApi.Controllers
             { return BadRequest(error); }
             try
             {
+                int idOrdenCompraAnterior = detalleOrdenCompraBack.IdOrdenCompra;
                 _mapper.Map(detalleOrdenCompraRequestDto, detalleOrdenCompraBack);
                 _detalleOrdenCompra.Save(detalleOrdenCompraBack);
+                RecalcularTotal(detalleOrdenCompraBack.IdOrdenCompra);
+                // Si el renglon cambio de orden, tambien se recalcula la anterior
+                if (idOrdenCompraAnterior != detalleOrdenCompraBack.IdOrdenCompra)
+                { RecalcularTotal(idOrdenCompraAnterior); }
                 return Ok();
             }
             catch (ArgumentException ex)
@@ -119,7 +125,9 @@ namespace Manaos.WebApi.Controllers
             { return NotFound(); }
             try
             {
+                int idOrdenCompra = detalleOrdenCompraBack.IdOrdenCompra;
                 _detalleOrdenCompra.Delete(detalleOrdenCompraBack.Id);
+                RecalcularTotal(idOrdenCompra);
                 return Ok();
             }
             catch (DbUpdateException)
@@ -135,6 +143,16 @@ namespace Manaos.WebApi.Controllers
             if (_producto.GetById(dto.IdProducto) is null)
             { return "El producto indicado no existe."; }
             return null;
+        }
+
+        // El total de la orden es la suma de los subtotales de sus renglones
+        private void RecalcularTotal(int idOrdenCompra)
+        {
+            OrdenCompra ordenCompra = _ordenCompra.GetById(idOrdenCompra);
+            if (ordenCompra is null)
+            { return; }
+            ordenCompra.SetTotal(_detalleOrdenCompra.GetAll().Where(d => d.IdOrdenCompra == idOrdenCompra).Sum(d => d.Subtotal));
+            _ordenCompra.Save(ordenCompra);
         }
     }
 }

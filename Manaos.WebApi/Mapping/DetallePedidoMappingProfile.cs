@@ -9,7 +9,9 @@ namespace Manaos.WebApi.Mapping
         public DetallePedidoMappingProfile()
         {
             CreateMap<DetallePedido, DetallePedidoResponseDto>();
+            // El subtotal lo calcula la entidad, no se toma del request
             CreateMap<DetallePedidoRequestDto, DetallePedido>()
+                .ForMember(dest => dest.Subtotal, opt => opt.Ignore())
                 .AfterMap((src, dest) =>
                 {
                     dest.SetCantidad(src.Cantidad);
