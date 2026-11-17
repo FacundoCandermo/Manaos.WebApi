@@ -13,6 +13,9 @@ namespace Manaos.Entities
         public int IdProducto { get; set; }
         [ForeignKey(nameof(Bodega))]
         public int IdBodega { get; set; }
+        // Solo para Transferencia: bodega que recibe el stock
+        [ForeignKey(nameof(BodegaDestino))]
+        public int? IdBodegaDestino { get; set; }
         public TipoMovimientoStock Tipo { get; set; }
         public int Cantidad { get; private set; }
         [DataType(DataType.Date)]
@@ -21,7 +24,9 @@ namespace Manaos.Entities
         public string? Observaciones { get; private set; }
 
         public virtual Producto Producto { get; set; }
+        [InverseProperty(nameof(Entities.Bodega.MovimientosStock))]
         public virtual Bodega Bodega { get; set; }
+        public virtual Bodega? BodegaDestino { get; set; }
 
         public void SetCantidad(int cantidad)
         {

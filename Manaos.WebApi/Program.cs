@@ -5,6 +5,7 @@ using Manaos.Entities.MicrosoftIdentity;
 using Manaos.Repository;
 using Manaos.Services.AuthServices;
 using Manaos.Services.Reposicion;
+using Manaos.Services.Stock;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -90,6 +91,7 @@ builder.Services.AddScoped(typeof(IApplication<>), typeof(Application<>));
 builder.Services.AddScoped(typeof(IDbContext<>), typeof(DbContext<>));
 builder.Services.AddScoped(typeof(ITokenHandlerService), typeof(TokenHandlerService));
 builder.Services.AddScoped(typeof(IReposicionService), typeof(ReposicionService));
+builder.Services.AddScoped(typeof(IStockService), typeof(StockService));
 
 var app = builder.Build();
 

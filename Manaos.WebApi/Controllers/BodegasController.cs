@@ -133,7 +133,7 @@ namespace Manaos.WebApi.Controllers
             int id = bodegaBack.Id;
             if (_stockBodega.GetAll().Any(s => s.IdBodega == id))
             { return BadRequest("No se puede eliminar la bodega porque tiene stock cargado."); }
-            if (_movimientoStock.GetAll().Any(m => m.IdBodega == id))
+            if (_movimientoStock.GetAll().Any(m => m.IdBodega == id || m.IdBodegaDestino == id))
             { return BadRequest("No se puede eliminar la bodega porque tiene movimientos de stock asociados."); }
             if (_pedido.GetAll().Any(p => p.IdBodegaOrigen == id))
             { return BadRequest("No se puede eliminar la bodega porque tiene pedidos asociados."); }

@@ -10,6 +10,9 @@ namespace Manaos.Application.Dtos.MovimientoStock
         public int IdProducto { get; set; }
         [Range(1, int.MaxValue, ErrorMessage = "Seleccioná una bodega")]
         public int IdBodega { get; set; }
+        // Obligatoria solo cuando el tipo es Transferencia
+        [Range(1, int.MaxValue, ErrorMessage = "Seleccioná una bodega de destino")]
+        public int? IdBodegaDestino { get; set; }
         [EnumDataType(typeof(TipoMovimientoStock), ErrorMessage = "El tipo de movimiento no es válido")]
         public TipoMovimientoStock Tipo { get; set; }
         [Range(1, int.MaxValue, ErrorMessage = "La cantidad debe ser mayor a 0")]

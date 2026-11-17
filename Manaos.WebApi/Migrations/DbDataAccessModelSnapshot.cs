@@ -422,6 +422,9 @@ namespace Manaos.WebApi.Migrations
                     b.Property<int>("IdBodega")
                         .HasColumnType("int");
 
+                    b.Property<int?>("IdBodegaDestino")
+                        .HasColumnType("int");
+
                     b.Property<int>("IdProducto")
                         .HasColumnType("int");
 
@@ -435,6 +438,8 @@ namespace Manaos.WebApi.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("IdBodega");
+
+                    b.HasIndex("IdBodegaDestino");
 
                     b.HasIndex("IdProducto");
 
@@ -739,6 +744,10 @@ namespace Manaos.WebApi.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Manaos.Entities.Bodega", "BodegaDestino")
+                        .WithMany()
+                        .HasForeignKey("IdBodegaDestino");
+
                     b.HasOne("Manaos.Entities.Producto", "Producto")
                         .WithMany()
                         .HasForeignKey("IdProducto")
@@ -746,6 +755,8 @@ namespace Manaos.WebApi.Migrations
                         .IsRequired();
 
                     b.Navigation("Bodega");
+
+                    b.Navigation("BodegaDestino");
 
                     b.Navigation("Producto");
                 });
