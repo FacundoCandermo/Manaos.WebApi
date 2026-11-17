@@ -5,6 +5,7 @@ using Manaos.Entities;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Manaos.WebApi.Controllers
 {
@@ -15,14 +16,17 @@ namespace Manaos.WebApi.Controllers
     {
         private readonly ILogger<ProveedoresController> _logger;
         private readonly IApplication<Proveedor> _proveedor;
+        private readonly IApplication<OrdenCompra> _ordenCompra;
         private readonly IMapper _mapper;
         public ProveedoresController(
             ILogger<ProveedoresController> logger
             , IApplication<Proveedor> proveedor
+            , IApplication<OrdenCompra> ordenCompra
             , IMapper mapper)
         {
             _logger = logger;
             _proveedor = proveedor;
+            _ordenCompra = ordenCompra;
             _mapper = mapper;
         }
 
@@ -54,9 +58,20 @@ namespace Manaos.WebApi.Controllers
         {
             if (!ModelState.IsValid)
             { return BadRequest(); }
-            var proveedor = _mapper.Map<Proveedor>(proveedorRequestDto);
-            _proveedor.Save(proveedor);
-            return Ok(proveedor.Id);
+            try
+            {
+                var proveedor = _mapper.Map<Proveedor>(proveedorRequestDto);
+                _proveedor.Save(proveedor);
+                return Ok(proveedor.Id);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo guardar por datos relacionados inválidos.");
+            }
         }
 
         [HttpPut]
@@ -69,9 +84,20 @@ namespace Manaos.WebApi.Controllers
             Proveedor proveedorBack = _proveedor.GetById(Id.Value);
             if (proveedorBack is null)
             { return NotFound(); }
-            _mapper.Map(proveedorRequestDto, proveedorBack);
-            _proveedor.Save(proveedorBack);
-            return Ok();
+            try
+            {
+                _mapper.Map(proveedorRequestDto, proveedorBack);
+                _proveedor.Save(proveedorBack);
+                return Ok();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo guardar por datos relacionados inválidos.");
+            }
         }
 
         [HttpDelete]
@@ -82,8 +108,17 @@ namespace Manaos.WebApi.Controllers
             Proveedor proveedorBack = _proveedor.GetById(Id.Value);
             if (proveedorBack is null)
             { return NotFound(); }
-            _proveedor.Delete(proveedorBack.Id);
-            return Ok();
+            if (_ordenCompra.GetAll().Any(o => o.IdProveedor == proveedorBack.Id))
+            { return BadRequest("No se puede eliminar el proveedor porque tiene órdenes de compra asociadas."); }
+            try
+            {
+                _proveedor.Delete(proveedorBack.Id);
+                return Ok();
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo eliminar por datos relacionados.");
+            }
         }
     }
 }

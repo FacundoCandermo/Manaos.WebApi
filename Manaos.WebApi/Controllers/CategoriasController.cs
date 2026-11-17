@@ -5,6 +5,7 @@ using Manaos.Entities;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Manaos.WebApi.Controllers
 {
@@ -15,14 +16,17 @@ namespace Manaos.WebApi.Controllers
     {
         private readonly ILogger<CategoriasController> _logger;
         private readonly IApplication<CategoriaProducto> _categoria;
+        private readonly IApplication<Producto> _producto;
         private readonly IMapper _mapper;
         public CategoriasController(
             ILogger<CategoriasController> logger
             , IApplication<CategoriaProducto> categoria
+            , IApplication<Producto> producto
             , IMapper mapper)
         {
             _logger = logger;
             _categoria = categoria;
+            _producto = producto;
             _mapper = mapper;
         }
 
@@ -54,9 +58,20 @@ namespace Manaos.WebApi.Controllers
         {
             if (!ModelState.IsValid)
             { return BadRequest(); }
-            var categoria = _mapper.Map<CategoriaProducto>(categoriaRequestDto);
-            _categoria.Save(categoria);
-            return Ok(categoria.Id);
+            try
+            {
+                var categoria = _mapper.Map<CategoriaProducto>(categoriaRequestDto);
+                _categoria.Save(categoria);
+                return Ok(categoria.Id);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo guardar por datos relacionados inválidos.");
+            }
         }
 
         [HttpPut]
@@ -69,9 +84,20 @@ namespace Manaos.WebApi.Controllers
             CategoriaProducto categoriaBack = _categoria.GetById(Id.Value);
             if (categoriaBack is null)
             { return NotFound(); }
-            _mapper.Map(categoriaRequestDto, categoriaBack);
-            _categoria.Save(categoriaBack);
-            return Ok();
+            try
+            {
+                _mapper.Map(categoriaRequestDto, categoriaBack);
+                _categoria.Save(categoriaBack);
+                return Ok();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo guardar por datos relacionados inválidos.");
+            }
         }
 
         [HttpDelete]
@@ -82,8 +108,17 @@ namespace Manaos.WebApi.Controllers
             CategoriaProducto categoriaBack = _categoria.GetById(Id.Value);
             if (categoriaBack is null)
             { return NotFound(); }
-            _categoria.Delete(categoriaBack.Id);
-            return Ok();
+            if (_producto.GetAll().Any(p => p.IdCategoriaProducto == categoriaBack.Id))
+            { return BadRequest("No se puede eliminar la categoría porque tiene productos asociados."); }
+            try
+            {
+                _categoria.Delete(categoriaBack.Id);
+                return Ok();
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo eliminar por datos relacionados.");
+            }
         }
     }
 }

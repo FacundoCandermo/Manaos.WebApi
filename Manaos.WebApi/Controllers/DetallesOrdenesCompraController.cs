@@ -5,6 +5,7 @@ using Manaos.Entities;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Manaos.WebApi.Controllers
 {
@@ -15,14 +16,20 @@ namespace Manaos.WebApi.Controllers
     {
         private readonly ILogger<DetallesOrdenesCompraController> _logger;
         private readonly IApplication<DetalleOrdenCompra> _detalleOrdenCompra;
+        private readonly IApplication<OrdenCompra> _ordenCompra;
+        private readonly IApplication<Producto> _producto;
         private readonly IMapper _mapper;
         public DetallesOrdenesCompraController(
             ILogger<DetallesOrdenesCompraController> logger
             , IApplication<DetalleOrdenCompra> detalleOrdenCompra
+            , IApplication<OrdenCompra> ordenCompra
+            , IApplication<Producto> producto
             , IMapper mapper)
         {
             _logger = logger;
             _detalleOrdenCompra = detalleOrdenCompra;
+            _ordenCompra = ordenCompra;
+            _producto = producto;
             _mapper = mapper;
         }
 
@@ -54,9 +61,23 @@ namespace Manaos.WebApi.Controllers
         {
             if (!ModelState.IsValid)
             { return BadRequest(); }
-            var detalleOrdenCompra = _mapper.Map<DetalleOrdenCompra>(detalleOrdenCompraRequestDto);
-            _detalleOrdenCompra.Save(detalleOrdenCompra);
-            return Ok(detalleOrdenCompra.Id);
+            var error = ValidarRelaciones(detalleOrdenCompraRequestDto);
+            if (error is not null)
+            { return BadRequest(error); }
+            try
+            {
+                var detalleOrdenCompra = _mapper.Map<DetalleOrdenCompra>(detalleOrdenCompraRequestDto);
+                _detalleOrdenCompra.Save(detalleOrdenCompra);
+                return Ok(detalleOrdenCompra.Id);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo guardar por datos relacionados inválidos.");
+            }
         }
 
         [HttpPut]
@@ -69,9 +90,23 @@ namespace Manaos.WebApi.Controllers
             DetalleOrdenCompra detalleOrdenCompraBack = _detalleOrdenCompra.GetById(Id.Value);
             if (detalleOrdenCompraBack is null)
             { return NotFound(); }
-            _mapper.Map(detalleOrdenCompraRequestDto, detalleOrdenCompraBack);
-            _detalleOrdenCompra.Save(detalleOrdenCompraBack);
-            return Ok();
+            var error = ValidarRelaciones(detalleOrdenCompraRequestDto);
+            if (error is not null)
+            { return BadRequest(error); }
+            try
+            {
+                _mapper.Map(detalleOrdenCompraRequestDto, detalleOrdenCompraBack);
+                _detalleOrdenCompra.Save(detalleOrdenCompraBack);
+                return Ok();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo guardar por datos relacionados inválidos.");
+            }
         }
 
         [HttpDelete]
@@ -82,8 +117,24 @@ namespace Manaos.WebApi.Controllers
             DetalleOrdenCompra detalleOrdenCompraBack = _detalleOrdenCompra.GetById(Id.Value);
             if (detalleOrdenCompraBack is null)
             { return NotFound(); }
-            _detalleOrdenCompra.Delete(detalleOrdenCompraBack.Id);
-            return Ok();
+            try
+            {
+                _detalleOrdenCompra.Delete(detalleOrdenCompraBack.Id);
+                return Ok();
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo eliminar por datos relacionados.");
+            }
+        }
+
+        private string? ValidarRelaciones(DetalleOrdenCompraRequestDto dto)
+        {
+            if (_ordenCompra.GetById(dto.IdOrdenCompra) is null)
+            { return "La orden de compra indicada no existe."; }
+            if (_producto.GetById(dto.IdProducto) is null)
+            { return "El producto indicado no existe."; }
+            return null;
         }
     }
 }

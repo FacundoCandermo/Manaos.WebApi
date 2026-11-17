@@ -5,6 +5,7 @@ using Manaos.Entities;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Manaos.WebApi.Controllers
 {
@@ -15,14 +16,17 @@ namespace Manaos.WebApi.Controllers
     {
         private readonly ILogger<SolicitudesReposicionController> _logger;
         private readonly IApplication<SolicitudReposicion> _solicitudReposicion;
+        private readonly IApplication<DetalleSolicitudReposicion> _detalleSolicitudReposicion;
         private readonly IMapper _mapper;
         public SolicitudesReposicionController(
             ILogger<SolicitudesReposicionController> logger
             , IApplication<SolicitudReposicion> solicitudReposicion
+            , IApplication<DetalleSolicitudReposicion> detalleSolicitudReposicion
             , IMapper mapper)
         {
             _logger = logger;
             _solicitudReposicion = solicitudReposicion;
+            _detalleSolicitudReposicion = detalleSolicitudReposicion;
             _mapper = mapper;
         }
 
@@ -54,9 +58,20 @@ namespace Manaos.WebApi.Controllers
         {
             if (!ModelState.IsValid)
             { return BadRequest(); }
-            var solicitudReposicion = _mapper.Map<SolicitudReposicion>(solicitudReposicionRequestDto);
-            _solicitudReposicion.Save(solicitudReposicion);
-            return Ok(solicitudReposicion.Id);
+            try
+            {
+                var solicitudReposicion = _mapper.Map<SolicitudReposicion>(solicitudReposicionRequestDto);
+                _solicitudReposicion.Save(solicitudReposicion);
+                return Ok(solicitudReposicion.Id);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo guardar por datos relacionados inválidos.");
+            }
         }
 
         [HttpPut]
@@ -69,9 +84,20 @@ namespace Manaos.WebApi.Controllers
             SolicitudReposicion solicitudReposicionBack = _solicitudReposicion.GetById(Id.Value);
             if (solicitudReposicionBack is null)
             { return NotFound(); }
-            _mapper.Map(solicitudReposicionRequestDto, solicitudReposicionBack);
-            _solicitudReposicion.Save(solicitudReposicionBack);
-            return Ok();
+            try
+            {
+                _mapper.Map(solicitudReposicionRequestDto, solicitudReposicionBack);
+                _solicitudReposicion.Save(solicitudReposicionBack);
+                return Ok();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo guardar por datos relacionados inválidos.");
+            }
         }
 
         [HttpDelete]
@@ -82,8 +108,17 @@ namespace Manaos.WebApi.Controllers
             SolicitudReposicion solicitudReposicionBack = _solicitudReposicion.GetById(Id.Value);
             if (solicitudReposicionBack is null)
             { return NotFound(); }
-            _solicitudReposicion.Delete(solicitudReposicionBack.Id);
-            return Ok();
+            if (_detalleSolicitudReposicion.GetAll().Any(d => d.IdSolicitudReposicion == solicitudReposicionBack.Id))
+            { return BadRequest("Eliminá primero los productos del detalle."); }
+            try
+            {
+                _solicitudReposicion.Delete(solicitudReposicionBack.Id);
+                return Ok();
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo eliminar por datos relacionados.");
+            }
         }
     }
 }

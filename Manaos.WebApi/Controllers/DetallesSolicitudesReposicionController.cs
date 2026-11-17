@@ -5,6 +5,7 @@ using Manaos.Entities;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Manaos.WebApi.Controllers
 {
@@ -15,14 +16,20 @@ namespace Manaos.WebApi.Controllers
     {
         private readonly ILogger<DetallesSolicitudesReposicionController> _logger;
         private readonly IApplication<DetalleSolicitudReposicion> _detalleSolicitudReposicion;
+        private readonly IApplication<SolicitudReposicion> _solicitudReposicion;
+        private readonly IApplication<Producto> _producto;
         private readonly IMapper _mapper;
         public DetallesSolicitudesReposicionController(
             ILogger<DetallesSolicitudesReposicionController> logger
             , IApplication<DetalleSolicitudReposicion> detalleSolicitudReposicion
+            , IApplication<SolicitudReposicion> solicitudReposicion
+            , IApplication<Producto> producto
             , IMapper mapper)
         {
             _logger = logger;
             _detalleSolicitudReposicion = detalleSolicitudReposicion;
+            _solicitudReposicion = solicitudReposicion;
+            _producto = producto;
             _mapper = mapper;
         }
 
@@ -54,9 +61,23 @@ namespace Manaos.WebApi.Controllers
         {
             if (!ModelState.IsValid)
             { return BadRequest(); }
-            var detalleSolicitudReposicion = _mapper.Map<DetalleSolicitudReposicion>(detalleSolicitudReposicionRequestDto);
-            _detalleSolicitudReposicion.Save(detalleSolicitudReposicion);
-            return Ok(detalleSolicitudReposicion.Id);
+            var error = ValidarRelaciones(detalleSolicitudReposicionRequestDto);
+            if (error is not null)
+            { return BadRequest(error); }
+            try
+            {
+                var detalleSolicitudReposicion = _mapper.Map<DetalleSolicitudReposicion>(detalleSolicitudReposicionRequestDto);
+                _detalleSolicitudReposicion.Save(detalleSolicitudReposicion);
+                return Ok(detalleSolicitudReposicion.Id);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo guardar por datos relacionados inválidos.");
+            }
         }
 
         [HttpPut]
@@ -69,9 +90,23 @@ namespace Manaos.WebApi.Controllers
             DetalleSolicitudReposicion detalleSolicitudReposicionBack = _detalleSolicitudReposicion.GetById(Id.Value);
             if (detalleSolicitudReposicionBack is null)
             { return NotFound(); }
-            _mapper.Map(detalleSolicitudReposicionRequestDto, detalleSolicitudReposicionBack);
-            _detalleSolicitudReposicion.Save(detalleSolicitudReposicionBack);
-            return Ok();
+            var error = ValidarRelaciones(detalleSolicitudReposicionRequestDto);
+            if (error is not null)
+            { return BadRequest(error); }
+            try
+            {
+                _mapper.Map(detalleSolicitudReposicionRequestDto, detalleSolicitudReposicionBack);
+                _detalleSolicitudReposicion.Save(detalleSolicitudReposicionBack);
+                return Ok();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo guardar por datos relacionados inválidos.");
+            }
         }
 
         [HttpDelete]
@@ -82,8 +117,24 @@ namespace Manaos.WebApi.Controllers
             DetalleSolicitudReposicion detalleSolicitudReposicionBack = _detalleSolicitudReposicion.GetById(Id.Value);
             if (detalleSolicitudReposicionBack is null)
             { return NotFound(); }
-            _detalleSolicitudReposicion.Delete(detalleSolicitudReposicionBack.Id);
-            return Ok();
+            try
+            {
+                _detalleSolicitudReposicion.Delete(detalleSolicitudReposicionBack.Id);
+                return Ok();
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo eliminar por datos relacionados.");
+            }
+        }
+
+        private string? ValidarRelaciones(DetalleSolicitudReposicionRequestDto dto)
+        {
+            if (_solicitudReposicion.GetById(dto.IdSolicitudReposicion) is null)
+            { return "La solicitud de reposición indicada no existe."; }
+            if (_producto.GetById(dto.IdProducto) is null)
+            { return "El producto indicado no existe."; }
+            return null;
         }
     }
 }

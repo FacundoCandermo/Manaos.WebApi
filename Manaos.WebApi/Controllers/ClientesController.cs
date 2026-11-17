@@ -5,6 +5,7 @@ using Manaos.Entities;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Manaos.WebApi.Controllers
 {
@@ -15,14 +16,17 @@ namespace Manaos.WebApi.Controllers
     {
         private readonly ILogger<ClientesController> _logger;
         private readonly IApplication<Cliente> _cliente;
+        private readonly IApplication<Pedido> _pedido;
         private readonly IMapper _mapper;
         public ClientesController(
             ILogger<ClientesController> logger
             , IApplication<Cliente> cliente
+            , IApplication<Pedido> pedido
             , IMapper mapper)
         {
             _logger = logger;
             _cliente = cliente;
+            _pedido = pedido;
             _mapper = mapper;
         }
 
@@ -54,9 +58,20 @@ namespace Manaos.WebApi.Controllers
         {
             if (!ModelState.IsValid)
             { return BadRequest(); }
-            var cliente = _mapper.Map<Cliente>(clienteRequestDto);
-            _cliente.Save(cliente);
-            return Ok(cliente.Id);
+            try
+            {
+                var cliente = _mapper.Map<Cliente>(clienteRequestDto);
+                _cliente.Save(cliente);
+                return Ok(cliente.Id);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo guardar por datos relacionados inválidos.");
+            }
         }
 
         [HttpPut]
@@ -69,9 +84,20 @@ namespace Manaos.WebApi.Controllers
             Cliente clienteBack = _cliente.GetById(Id.Value);
             if (clienteBack is null)
             { return NotFound(); }
-            _mapper.Map(clienteRequestDto, clienteBack);
-            _cliente.Save(clienteBack);
-            return Ok();
+            try
+            {
+                _mapper.Map(clienteRequestDto, clienteBack);
+                _cliente.Save(clienteBack);
+                return Ok();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo guardar por datos relacionados inválidos.");
+            }
         }
 
         [HttpDelete]
@@ -82,8 +108,17 @@ namespace Manaos.WebApi.Controllers
             Cliente clienteBack = _cliente.GetById(Id.Value);
             if (clienteBack is null)
             { return NotFound(); }
-            _cliente.Delete(clienteBack.Id);
-            return Ok();
+            if (_pedido.GetAll().Any(p => p.IdCliente == clienteBack.Id))
+            { return BadRequest("No se puede eliminar el cliente porque tiene pedidos asociados."); }
+            try
+            {
+                _cliente.Delete(clienteBack.Id);
+                return Ok();
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo eliminar por datos relacionados.");
+            }
         }
     }
 }

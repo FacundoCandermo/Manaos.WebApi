@@ -5,6 +5,7 @@ using Manaos.Entities;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Manaos.WebApi.Controllers
 {
@@ -15,14 +16,20 @@ namespace Manaos.WebApi.Controllers
     {
         private readonly ILogger<DetallesPedidosController> _logger;
         private readonly IApplication<DetallePedido> _detallePedido;
+        private readonly IApplication<Pedido> _pedido;
+        private readonly IApplication<Producto> _producto;
         private readonly IMapper _mapper;
         public DetallesPedidosController(
             ILogger<DetallesPedidosController> logger
             , IApplication<DetallePedido> detallePedido
+            , IApplication<Pedido> pedido
+            , IApplication<Producto> producto
             , IMapper mapper)
         {
             _logger = logger;
             _detallePedido = detallePedido;
+            _pedido = pedido;
+            _producto = producto;
             _mapper = mapper;
         }
 
@@ -54,9 +61,23 @@ namespace Manaos.WebApi.Controllers
         {
             if (!ModelState.IsValid)
             { return BadRequest(); }
-            var detallePedido = _mapper.Map<DetallePedido>(detallePedidoRequestDto);
-            _detallePedido.Save(detallePedido);
-            return Ok(detallePedido.Id);
+            var error = ValidarRelaciones(detallePedidoRequestDto);
+            if (error is not null)
+            { return BadRequest(error); }
+            try
+            {
+                var detallePedido = _mapper.Map<DetallePedido>(detallePedidoRequestDto);
+                _detallePedido.Save(detallePedido);
+                return Ok(detallePedido.Id);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo guardar por datos relacionados inválidos.");
+            }
         }
 
         [HttpPut]
@@ -69,9 +90,23 @@ namespace Manaos.WebApi.Controllers
             DetallePedido detallePedidoBack = _detallePedido.GetById(Id.Value);
             if (detallePedidoBack is null)
             { return NotFound(); }
-            _mapper.Map(detallePedidoRequestDto, detallePedidoBack);
-            _detallePedido.Save(detallePedidoBack);
-            return Ok();
+            var error = ValidarRelaciones(detallePedidoRequestDto);
+            if (error is not null)
+            { return BadRequest(error); }
+            try
+            {
+                _mapper.Map(detallePedidoRequestDto, detallePedidoBack);
+                _detallePedido.Save(detallePedidoBack);
+                return Ok();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo guardar por datos relacionados inválidos.");
+            }
         }
 
         [HttpDelete]
@@ -82,8 +117,24 @@ namespace Manaos.WebApi.Controllers
             DetallePedido detallePedidoBack = _detallePedido.GetById(Id.Value);
             if (detallePedidoBack is null)
             { return NotFound(); }
-            _detallePedido.Delete(detallePedidoBack.Id);
-            return Ok();
+            try
+            {
+                _detallePedido.Delete(detallePedidoBack.Id);
+                return Ok();
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo eliminar por datos relacionados.");
+            }
+        }
+
+        private string? ValidarRelaciones(DetallePedidoRequestDto dto)
+        {
+            if (_pedido.GetById(dto.IdPedido) is null)
+            { return "El pedido indicado no existe."; }
+            if (_producto.GetById(dto.IdProducto) is null)
+            { return "El producto indicado no existe."; }
+            return null;
         }
     }
 }

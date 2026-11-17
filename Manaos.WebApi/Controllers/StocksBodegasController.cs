@@ -5,6 +5,7 @@ using Manaos.Entities;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Manaos.WebApi.Controllers
 {
@@ -15,14 +16,20 @@ namespace Manaos.WebApi.Controllers
     {
         private readonly ILogger<StocksBodegasController> _logger;
         private readonly IApplication<StockBodega> _stockBodega;
+        private readonly IApplication<Producto> _producto;
+        private readonly IApplication<Bodega> _bodega;
         private readonly IMapper _mapper;
         public StocksBodegasController(
             ILogger<StocksBodegasController> logger
             , IApplication<StockBodega> stockBodega
+            , IApplication<Producto> producto
+            , IApplication<Bodega> bodega
             , IMapper mapper)
         {
             _logger = logger;
             _stockBodega = stockBodega;
+            _producto = producto;
+            _bodega = bodega;
             _mapper = mapper;
         }
 
@@ -54,9 +61,23 @@ namespace Manaos.WebApi.Controllers
         {
             if (!ModelState.IsValid)
             { return BadRequest(); }
-            var stockBodega = _mapper.Map<StockBodega>(stockBodegaRequestDto);
-            _stockBodega.Save(stockBodega);
-            return Ok(stockBodega.Id);
+            var error = ValidarRelaciones(stockBodegaRequestDto);
+            if (error is not null)
+            { return BadRequest(error); }
+            try
+            {
+                var stockBodega = _mapper.Map<StockBodega>(stockBodegaRequestDto);
+                _stockBodega.Save(stockBodega);
+                return Ok(stockBodega.Id);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo guardar por datos relacionados inválidos.");
+            }
         }
 
         [HttpPut]
@@ -69,9 +90,23 @@ namespace Manaos.WebApi.Controllers
             StockBodega stockBodegaBack = _stockBodega.GetById(Id.Value);
             if (stockBodegaBack is null)
             { return NotFound(); }
-            _mapper.Map(stockBodegaRequestDto, stockBodegaBack);
-            _stockBodega.Save(stockBodegaBack);
-            return Ok();
+            var error = ValidarRelaciones(stockBodegaRequestDto);
+            if (error is not null)
+            { return BadRequest(error); }
+            try
+            {
+                _mapper.Map(stockBodegaRequestDto, stockBodegaBack);
+                _stockBodega.Save(stockBodegaBack);
+                return Ok();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo guardar por datos relacionados inválidos.");
+            }
         }
 
         [HttpDelete]
@@ -82,8 +117,24 @@ namespace Manaos.WebApi.Controllers
             StockBodega stockBodegaBack = _stockBodega.GetById(Id.Value);
             if (stockBodegaBack is null)
             { return NotFound(); }
-            _stockBodega.Delete(stockBodegaBack.Id);
-            return Ok();
+            try
+            {
+                _stockBodega.Delete(stockBodegaBack.Id);
+                return Ok();
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo eliminar por datos relacionados.");
+            }
+        }
+
+        private string? ValidarRelaciones(StockBodegaRequestDto dto)
+        {
+            if (_producto.GetById(dto.IdProducto) is null)
+            { return "El producto indicado no existe."; }
+            if (_bodega.GetById(dto.IdBodega) is null)
+            { return "La bodega indicada no existe."; }
+            return null;
         }
     }
 }

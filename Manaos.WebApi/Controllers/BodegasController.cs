@@ -5,6 +5,7 @@ using Manaos.Entities;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Manaos.WebApi.Controllers
 {
@@ -15,14 +16,26 @@ namespace Manaos.WebApi.Controllers
     {
         private readonly ILogger<BodegasController> _logger;
         private readonly IApplication<Bodega> _bodega;
+        private readonly IApplication<StockBodega> _stockBodega;
+        private readonly IApplication<MovimientoStock> _movimientoStock;
+        private readonly IApplication<Pedido> _pedido;
+        private readonly IApplication<OrdenCompra> _ordenCompra;
         private readonly IMapper _mapper;
         public BodegasController(
             ILogger<BodegasController> logger
             , IApplication<Bodega> bodega
+            , IApplication<StockBodega> stockBodega
+            , IApplication<MovimientoStock> movimientoStock
+            , IApplication<Pedido> pedido
+            , IApplication<OrdenCompra> ordenCompra
             , IMapper mapper)
         {
             _logger = logger;
             _bodega = bodega;
+            _stockBodega = stockBodega;
+            _movimientoStock = movimientoStock;
+            _pedido = pedido;
+            _ordenCompra = ordenCompra;
             _mapper = mapper;
         }
 
@@ -54,11 +67,22 @@ namespace Manaos.WebApi.Controllers
         {
             if (!ModelState.IsValid)
             { return BadRequest(); }
-            var bodega = _mapper.Map<Bodega>(bodegaRequestDto);
-            _bodega.Save(bodega);
-            if (bodega.EsPrincipal)
-            { DesmarcarOtrasPrincipales(bodega.Id); }
-            return Ok(bodega.Id);
+            try
+            {
+                var bodega = _mapper.Map<Bodega>(bodegaRequestDto);
+                _bodega.Save(bodega);
+                if (bodega.EsPrincipal)
+                { DesmarcarOtrasPrincipales(bodega.Id); }
+                return Ok(bodega.Id);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo guardar por datos relacionados inválidos.");
+            }
         }
 
         [HttpPut]
@@ -71,11 +95,22 @@ namespace Manaos.WebApi.Controllers
             Bodega bodegaBack = _bodega.GetById(Id.Value);
             if (bodegaBack is null)
             { return NotFound(); }
-            _mapper.Map(bodegaRequestDto, bodegaBack);
-            _bodega.Save(bodegaBack);
-            if (bodegaBack.EsPrincipal)
-            { DesmarcarOtrasPrincipales(bodegaBack.Id); }
-            return Ok();
+            try
+            {
+                _mapper.Map(bodegaRequestDto, bodegaBack);
+                _bodega.Save(bodegaBack);
+                if (bodegaBack.EsPrincipal)
+                { DesmarcarOtrasPrincipales(bodegaBack.Id); }
+                return Ok();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo guardar por datos relacionados inválidos.");
+            }
         }
 
         private void DesmarcarOtrasPrincipales(int idBodegaPrincipal)
@@ -95,8 +130,24 @@ namespace Manaos.WebApi.Controllers
             Bodega bodegaBack = _bodega.GetById(Id.Value);
             if (bodegaBack is null)
             { return NotFound(); }
-            _bodega.Delete(bodegaBack.Id);
-            return Ok();
+            int id = bodegaBack.Id;
+            if (_stockBodega.GetAll().Any(s => s.IdBodega == id))
+            { return BadRequest("No se puede eliminar la bodega porque tiene stock cargado."); }
+            if (_movimientoStock.GetAll().Any(m => m.IdBodega == id))
+            { return BadRequest("No se puede eliminar la bodega porque tiene movimientos de stock asociados."); }
+            if (_pedido.GetAll().Any(p => p.IdBodegaOrigen == id))
+            { return BadRequest("No se puede eliminar la bodega porque tiene pedidos asociados."); }
+            if (_ordenCompra.GetAll().Any(o => o.IdBodegaDestino == id))
+            { return BadRequest("No se puede eliminar la bodega porque tiene órdenes de compra asociadas."); }
+            try
+            {
+                _bodega.Delete(id);
+                return Ok();
+            }
+            catch (DbUpdateException)
+            {
+                return BadRequest("No se pudo eliminar por datos relacionados.");
+            }
         }
     }
 }
