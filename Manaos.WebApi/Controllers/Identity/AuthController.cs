@@ -37,16 +37,19 @@ namespace Manaos.WebApi.Controllers.Identity
                 {
                     return BadRequest("Existe un usuario registrado con el mail " + user.Email + ".");
                 }
-                var Creado = await _userManager.CreateAsync(new User()
+                var nuevoUsuario = new User()
                 {
                     Email = user.Email,
                     UserName = user.Email.Substring(0, user.Email.IndexOf('@')),
                     Nombres = user.Nombres,
                     Apellidos = user.Apellidos,
                     FechaNacimiento = user.FechaNacimiento
-                }, user.Password);
+                };
+                var Creado = await _userManager.CreateAsync(nuevoUsuario, user.Password);
                 if (Creado.Succeeded)
                 {
+                    // El registro público siempre crea usuarios Operador
+                    await _userManager.AddToRoleAsync(nuevoUsuario, IdentityInicial.RolOperador);
                     return Ok(new UserRegistroResponseDto
                     {
                         NombreCompleto = string.Join(" ", user.Nombres, user.Apellidos),
@@ -77,17 +80,19 @@ namespace Manaos.WebApi.Controllers.Identity
                     return BadRequest("Existe un usuario registrado con el mail " + user.Email + ".");
                 }
                 var username = user.Email.Substring(0, user.Email.IndexOf('@'));
-                var creado = _userManager.CreateAsync(new User()
+                var nuevoUsuario = new User()
                 {
                     Email = user.Email,
                     UserName = username,
                     Nombres = user.Nombres,
                     Apellidos = user.Apellidos,
                     FechaNacimiento = user.FechaNacimiento
-                }, user.Password).GetAwaiter().GetResult();
+                };
+                var creado = _userManager.CreateAsync(nuevoUsuario, user.Password).GetAwaiter().GetResult();
 
                 if (creado.Succeeded)
                 {
+                    _userManager.AddToRoleAsync(nuevoUsuario, IdentityInicial.RolOperador).GetAwaiter().GetResult();
                     return Ok(new UserRegistroResponseDto
                     {
                         NombreCompleto = string.Join(" ", user.Nombres, user.Apellidos),
@@ -120,16 +125,18 @@ namespace Manaos.WebApi.Controllers.Identity
                 }
                 cancellationToken.ThrowIfCancellationRequested();
                 var username = user.Email.Substring(0, user.Email.IndexOf('@'));
-                var creado = await _userManager.CreateAsync(new User()
+                var nuevoUsuario = new User()
                 {
                     Email = user.Email,
                     UserName = username,
                     Nombres = user.Nombres,
                     Apellidos = user.Apellidos,
                     FechaNacimiento = user.FechaNacimiento
-                }, user.Password);
+                };
+                var creado = await _userManager.CreateAsync(nuevoUsuario, user.Password);
                 if (creado.Succeeded)
                 {
+                    await _userManager.AddToRoleAsync(nuevoUsuario, IdentityInicial.RolOperador);
                     return Ok(new UserRegistroResponseDto
                     {
                         NombreCompleto = string.Join(" ", user.Nombres, user.Apellidos),
@@ -178,7 +185,8 @@ namespace Manaos.WebApi.Controllers.Identity
                                 Login = true,
                                 Token = jwt,
                                 UserName = existeUsuario.UserName,
-                                Mail = existeUsuario.Email
+                                Mail = existeUsuario.Email,
+                                Roles = roles
                             });
                         }
                         catch (Exception)

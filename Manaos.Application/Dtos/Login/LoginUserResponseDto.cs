@@ -7,5 +7,6 @@ namespace Manaos.Application.Dtos.Login
         public string? Mail { get; set; }
         public bool Login { get; set; }
         public List<string> Errores { get; set; }
+        public IList<string> Roles { get; set; }
     }
 }

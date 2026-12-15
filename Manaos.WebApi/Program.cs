@@ -6,6 +6,7 @@ using Manaos.Repository;
 using Manaos.Services.AuthServices;
 using Manaos.Services.Reposicion;
 using Manaos.Services.Stock;
+using Manaos.WebApi.Configurations;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -83,7 +84,8 @@ builder.Services.AddIdentity<User, Role>(
     AddEntityFrameworkStores<DbDataAccess>().
     AddSignInManager<SignInManager<User>>().
     AddRoleManager<RoleManager<Role>>().
-    AddUserManager<UserManager<User>>();
+    AddUserManager<UserManager<User>>().
+    AddErrorDescriber<IdentityErrorDescriberEspanol>();
 
 builder.Services.AddAutoMapper(cfg => cfg.AddMaps(typeof(Program).Assembly));
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
@@ -94,6 +96,12 @@ builder.Services.AddScoped(typeof(IReposicionService), typeof(ReposicionService)
 builder.Services.AddScoped(typeof(IStockService), typeof(StockService));
 
 var app = builder.Build();
+
+// Roles iniciales y usuario administrador
+using (var scope = app.Services.CreateScope())
+{
+    await IdentityInicial.CrearRolesYAdministradorAsync(scope.ServiceProvider, builder.Configuration);
+}
 
 if (app.Environment.IsDevelopment())
 {
