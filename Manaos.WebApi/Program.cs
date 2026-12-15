@@ -79,7 +79,12 @@ builder.Services.AddAuthentication(options =>
 });
 
 builder.Services.AddIdentity<User, Role>(
-    options => options.SignIn.RequireConfirmedAccount = true).
+    options =>
+    {
+        options.SignIn.RequireConfirmedAccount = true;
+        // Mismo largo minimo que pide la App
+        options.Password.RequiredLength = 8;
+    }).
     AddDefaultTokenProviders().
     AddEntityFrameworkStores<DbDataAccess>().
     AddSignInManager<SignInManager<User>>().
