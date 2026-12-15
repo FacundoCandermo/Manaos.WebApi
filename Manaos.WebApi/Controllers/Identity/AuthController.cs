@@ -165,6 +165,14 @@ namespace Manaos.WebApi.Controllers.Identity
                 var existeUsuario = await _userManager.FindByEmailAsync(userlogin.Email);
                 if (existeUsuario != null)
                 {
+                    if (await _userManager.IsLockedOutAsync(existeUsuario))
+                    {
+                        return BadRequest(new LoginUserResponseDto()
+                        {
+                            Login = false,
+                            Errores = new List<string>() { "El usuario está bloqueado." }
+                        });
+                    }
                     var isCorrect = await _userManager.CheckPasswordAsync(existeUsuario, userlogin.Password);
                     if (isCorrect)
                     {
