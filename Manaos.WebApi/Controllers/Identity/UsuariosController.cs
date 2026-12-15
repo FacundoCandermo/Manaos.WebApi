@@ -158,7 +158,31 @@ namespace Manaos.WebApi.Controllers.Identity
             { return BadRequest("No podés eliminar tu propio usuario."); }
             if (await EsUltimoAdministradorAsync(usuario))
             { return BadRequest("No se puede eliminar al último administrador."); }
-            var resultado = await _userManager.DeleteAsync(usuario);
+
+            // Las relaciones de Identity no se borran en cascada: primero se quitan roles, claims y logins
+            IdentityResult resultado;
+            var roles = await _userManager.GetRolesAsync(usuario);
+            if (roles.Count > 0)
+            {
+                resultado = await _userManager.RemoveFromRolesAsync(usuario, roles);
+                if (!resultado.Succeeded)
+                { return BadRequest(resultado.Errors.Select(e => e.Description).ToList()); }
+            }
+            var claims = await _userManager.GetClaimsAsync(usuario);
+            if (claims.Count > 0)
+            {
+                resultado = await _userManager.RemoveClaimsAsync(usuario, claims);
+                if (!resultado.Succeeded)
+                { return BadRequest(resultado.Errors.Select(e => e.Description).ToList()); }
+            }
+            foreach (var login in await _userManager.GetLoginsAsync(usuario))
+            {
+                resultado = await _userManager.RemoveLoginAsync(usuario, login.LoginProvider, login.ProviderKey);
+                if (!resultado.Succeeded)
+                { return BadRequest(resultado.Errors.Select(e => e.Description).ToList()); }
+            }
+
+            resultado = await _userManager.DeleteAsync(usuario);
             if (!resultado.Succeeded)
             { return BadRequest(resultado.Errors.Select(e => e.Description).ToList()); }
             return Ok();
